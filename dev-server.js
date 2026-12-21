@@ -1,7 +1,9 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import exportHandler from './api/export.js';
 import handler from './api/index.js';
+import photoHandler from './api/photo.js';
 
 const envPath = resolve('.env.local');
 try {
@@ -46,23 +48,29 @@ const json = (res, status, data) => {
 const server = createServer(async (req, res) => {
   try {
     const pathname = new URL(req.url || '/', 'http://localhost').pathname;
-    if (pathname === '/api') {
-      if (req.method !== 'POST') return json(res, 405, { error: 'Metode ditolak' });
-      if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
-        return json(res, 405, { error: 'Metode ditolak' });
-      }
+    const apiRoutes = { '/api': handler, '/api/export': exportHandler, '/api/photo': photoHandler };
+    const apiHandler = apiRoutes[pathname];
+    if (apiHandler) {
+      if (pathname === '/api/photo') {
+        if (req.method !== 'GET') return json(res, 405, { error: 'Metode ditolak' });
+      } else {
+        if (req.method !== 'POST') return json(res, 405, { error: 'Metode ditolak' });
+        if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+          return json(res, 405, { error: 'Metode ditolak' });
+        }
 
-      const chunks = [];
-      let size = 0;
-      for await (const chunk of req) {
-        size += chunk.length;
-        if (size > 3 * 1024 * 1024) return json(res, 413, { error: 'Permintaan terlalu besar' });
-        chunks.push(chunk);
-      }
-      try {
-        req.body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      } catch {
-        return json(res, 400, { error: 'JSON tidak valid' });
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 3 * 1024 * 1024) return json(res, 413, { error: 'Permintaan terlalu besar' });
+          chunks.push(chunk);
+        }
+        try {
+          req.body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        } catch {
+          return json(res, 400, { error: 'JSON tidak valid' });
+        }
       }
 
       const response = {
@@ -75,9 +83,13 @@ const server = createServer(async (req, res) => {
           if (!res.headersSent) res.setHeader('Content-Type', 'application/json; charset=utf-8');
           res.end(JSON.stringify(data));
           return this;
+        },
+        send(data) {
+          res.end(data);
+          return this;
         }
       };
-      return await handler(req, response);
+      return await apiHandler(req, response);
     }
 
     if (req.method !== 'GET') return json(res, 405, { error: 'Metode ditolak' });

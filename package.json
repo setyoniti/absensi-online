@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node dev-server.js"
+    "dev": "node dev-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "excel4node": "^2.0.0"
+  },
+  "devDependencies": {
+    "jszip": "^3.10.2"
   }
 }

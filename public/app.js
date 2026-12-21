@@ -253,7 +253,7 @@ async function admin(u) {
   app.innerHTML = `<section>Karyawan aktif: <b>${count('active')}</b><br>Menunggu persetujuan: <b>${count('pending')}</b><br>Absen hari ini: <b>${list.filter(a => a.date === today).length}</b></section>
   <h3>Karyawan</h3>${emps.filter(e => e.status !== 'deleted').map(e => `<article><b>${esc(e.name)}</b> (${esc(e.username)})<br>${esc(e.department)}, ${esc(e.position)}. Status: ${esc(e.status)}<br>
   ${e.status === 'pending' ? btn(e,'active','Setujui') + btn(e,'rejected','Tolak') : e.status === 'active' ? btn(e,'inactive','Nonaktifkan') : btn(e,'active','Aktifkan')}${btn(e,'deleted','Hapus')}</article>`).join('')}
-  <h3>Absensi</h3><section><input id="q" placeholder="Cari nama atau departemen"><input id="d" type="date" aria-label="Tanggal"><button id="csv">Unduh untuk Excel (CSV)</button></section><div id="list"></div>`;
+  <h3>Absensi</h3><section><input id="q" placeholder="Cari nama atau departemen"><input id="d" type="date" aria-label="Tanggal"><button id="xlsx">Ekspor laporan Excel (.xlsx)</button></section><div id="list"></div>`;
   let shown = [];
   const draw = () => {
     const q = $('#q').value.toLowerCase(), d = $('#d').value;
@@ -262,13 +262,29 @@ async function admin(u) {
     photos();
   };
   $('#q').oninput = $('#d').oninput = draw; draw();
-  $('#csv').onclick = () => {
-    const keys = ['employee_id','name','department','date','time','latitude','longitude','accuracy','maps_url','description'];
-    const cell = v => `"${String(v).replace(/^([=+@\t\r]|-(?!\d))/, "'$1").replace(/"/g, '""')}"`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + [keys, ...shown.map(r => keys.map(k => r[k]))].map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv' }));
-    a.download = 'absensi.csv'; a.click();
-  };
+  $('#xlsx').onclick = e => run(async () => {
+    const response = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: $('#q').value, date: $('#d').value })
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Gagal membuat file Excel.');
+    }
+    if (!response.headers.get('Content-Type')?.includes('spreadsheetml')) {
+      throw new Error('Server tidak mengirim file Excel yang valid.');
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Laporan-Absensi-Grafindo.xlsx';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('Laporan Excel berhasil dibuat dan diunduh.', 'success');
+  }, e.currentTarget);
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
     confirmAction(`${b.textContent} akun karyawan ini?`).then(confirmed => {
       if (confirmed) run(async () => { await api('status', { id: b.dataset.id, status: b.dataset.st }); notify('Status karyawan berhasil diperbarui.', 'success'); await home(u); }, b);
