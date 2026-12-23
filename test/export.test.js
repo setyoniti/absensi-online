@@ -92,6 +92,20 @@ const attendance = [
     maps_url: 'https://www.google.com/maps/search/?api=1&query=-6.3,106.9',
     photo_id: 'DRIVE-FILE-2',
     description: 'Pengecekan persediaan'
+  },
+  {
+    id: 'ATT-33333333',
+    employee_id: 'EMP-11111111',
+    name: 'Ana Test',
+    department: 'Operasional',
+    date: '2026-12-21',
+    time: '13:15:00',
+    latitude: -6.21,
+    longitude: 106.81,
+    accuracy: 18,
+    maps_url: 'https://www.google.com/maps/search/?api=1&query=-6.21,106.81',
+    photo_id: 'DRIVE-FILE-3',
+    description: 'Kunjungan customer kedua'
   }
 ];
 
@@ -117,7 +131,7 @@ test('admin export creates a filtered XLSX with authorized photo and map links',
 
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /spreadsheetml/);
-  assert.match(res.headers['content-disposition'], /\.xlsx/);
+  assert.match(res.headers['content-disposition'], /Laporan-Absensi-Grafindo-2026-12-21\.xlsx/);
   assert.equal(gasRequest.action, 'list');
 
   const workbook = await JSZip.loadAsync(res.body);
@@ -128,6 +142,7 @@ test('admin export creates a filtered XLSX with authorized photo and map links',
   assert.match(strings, /Ana Test/);
   assert.doesNotMatch(strings, /Budi Test/);
   assert.match(sheet, /autoFilter/);
+  assert.match(sheet, /r="7"/);
   assert.match(links, /https:\/\/www\.google\.com\/maps/);
   assert.match(links, /http:\/\/localhost:3000\/api\/photo\?id=ATT-11111111/);
 });

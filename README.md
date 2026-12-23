@@ -17,7 +17,10 @@ Jika Code.gs diubah: Deploy > Manage deployments > Edit > New version.
 - Lokasi harus memiliki akurasi maksimal 30 meter. Aplikasi mencoba mendapatkan lokasi hingga 10 detik; jika masih kurang akurat, coba lagi di area terbuka.
 - Uji GPS dari ponsel dengan izin lokasi presisi aktif. Laptop biasanya tidak memiliki GPS, dan halaman lokal hanya dianggap aman di `localhost` pada perangkat yang sama.
 - Foto dapat diambil dari kamera atau dipilih dari galeri. Catatan log kerja wajib berisi 10-1000 karakter.
-- Admin dapat mengekspor hasil filter ke Excel `.xlsx`, termasuk tautan Google Maps dan tautan foto privat. Tautan foto hanya dapat dibuka saat sudah login dan berhak melihat absensi tersebut.
+- Karyawan dapat mengirim beberapa absensi dalam satu hari, misalnya untuk mencatat kunjungan ke beberapa customer. Setiap kunjungan memerlukan foto, lokasi, dan log kerja masing-masing.
+- Admin melihat pendaftar baru yang menunggu persetujuan terlebih dahulu. Daftar karyawan aktif/nonaktif dapat dibuka dari tombol **Tampilkan karyawan**.
+- Laporan admin secara default menampilkan absensi hari ini. Pilih tanggal atau **Semua tanggal** untuk mengubah cakupan; ekspor Excel `.xlsx` mengikuti tanggal dan pencarian yang sedang dipakai, termasuk tautan Google Maps dan foto privat. Tautan foto hanya dapat dibuka saat sudah login dan berhak melihat absensi tersebut.
+- Jika memperbarui `apps-script/Code.gs`, terapkan juga versi terbaru melalui **Deploy > Manage deployments > Edit > New version** agar beberapa absensi per hari aktif di backend.
 
 # Akun admin
 Username default: admin

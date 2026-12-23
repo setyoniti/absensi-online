@@ -175,8 +175,11 @@ function auth(reg) {
 }
 
 function card(a) {
-  return `<article><b>${esc(a.name)}</b> (${esc(a.department)})<br>${esc(a.date)} ${esc(a.time)} WIB, akurasi ${esc(a.accuracy)} m<br>${esc(a.description)}<br>
-  <a href="${esc(a.maps_url)}" target="_blank" rel="noopener">Buka di Google Maps</a><br><button data-photo="${esc(a.id)}">Lihat foto</button></article>`;
+  return `<article class="attendance-card">
+    <div class="attendance-card-head"><div><span class="eyebrow">${esc(a.name)} · ${esc(a.department)}</span><h3>${esc(a.date)}</h3></div><span class="time-chip">${esc(a.time)} WIB</span></div>
+    <p class="attendance-description">${esc(a.description)}</p>
+    <div class="attendance-meta"><span>Akurasi GPS <b>${esc(a.accuracy)} m</b></span><a href="${esc(a.maps_url)}" target="_blank" rel="noopener">Buka lokasi ↗</a><button class="alt" data-photo="${esc(a.id)}">Lihat foto</button></div>
+  </article>`;
 }
 function photos() {
   document.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => run(async () => {
@@ -192,20 +195,25 @@ async function home(u) {
   if (u.role === 'admin') return admin(u);
   const list = await api('list');
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
-  const done = list.some(a => a.date === today);
-  app.innerHTML = `<section><h2>Halo, ${esc(u.name)}</h2>${done ? 'Anda sudah absen hari ini.' : '<button id="start">Absen masuk</button><div id="form"></div>'}</section><h3>Riwayat</h3>${list.map(card).join('') || 'Belum ada absensi.'}`;
+  const visits = list.filter(a => a.date === today).length;
+  app.innerHTML = `<section class="dashboard-hero employee-hero"><div><span class="eyebrow">Ruang kerja karyawan</span><h1>Halo, ${esc(u.name)}</h1><p class="muted">Catat setiap kunjungan customer secara terpisah. Setiap absensi menyimpan waktu, lokasi, foto, dan log pekerjaan.</p></div><div class="today-badge"><span>Hari ini</span><strong>${esc(today)}</strong></div></section>
+  <div class="stat-grid employee-stats"><section class="stat-card"><span>Kunjungan tercatat hari ini</span><strong>${visits}</strong><small>Anda dapat mencatat lebih dari satu kunjungan.</small></section><section class="stat-card"><span>Total riwayat absensi</span><strong>${list.length}</strong><small>Seluruh catatan kunjungan akun Anda.</small></section></div>
+  <section class="action-panel"><div><h2>${visits ? 'Catat kunjungan berikutnya' : 'Mulai absensi hari ini'}</h2><p class="muted">Pastikan GPS presisi aktif dan siapkan foto serta log pekerjaan untuk kunjungan ini.</p></div><button id="start">${visits ? '＋ Absen kunjungan' : '＋ Mulai absensi'}</button><div id="form"></div></section>
+  <div class="section-heading"><div><span class="eyebrow">Aktivitas</span><h2>Riwayat absensi</h2></div><span class="result-count">${list.length} catatan</span></div>
+  <div class="attendance-list">${list.map(card).join('') || '<section class="empty-state"><strong>Belum ada catatan absensi</strong><p>Absensi pertama Anda akan muncul di sini setelah berhasil dikirim.</p></section>'}</div>`;
   photos();
-  if (!done) $('#start').onclick = e => run(() => attend(u), e.target);
+  $('#start').onclick = e => run(() => attend(u), e.target);
 }
 
 async function attend(u) {
   const start = $('#start');
+  const startLabel = start.textContent;
   start.textContent = 'Mencari GPS...';
   let gps;
   try {
     gps = await accurateLocation();
   } finally {
-    if (start.isConnected) start.textContent = 'Absen masuk';
+    if (start.isConnected) start.textContent = startLabel;
   }
   $('#form').innerHTML = `<p>Akurasi lokasi ${Math.round(gps.accuracy)} m</p>
   <h3>Foto absensi</h3><input id="camera" type="file" accept="image/*" capture="user" hidden>
@@ -249,19 +257,36 @@ async function admin(u) {
   const [emps, list] = await Promise.all([api('employees'), api('list')]);
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   const count = s => emps.filter(e => e.status === s).length;
+  const pending = emps.filter(e => e.status === 'pending');
+  const manageable = emps.filter(e => e.status !== 'pending' && e.status !== 'deleted');
   const btn = (e, s, t) => `<button data-id="${esc(e.id)}" data-st="${s}">${t}</button>`;
-  app.innerHTML = `<section>Karyawan aktif: <b>${count('active')}</b><br>Menunggu persetujuan: <b>${count('pending')}</b><br>Absen hari ini: <b>${list.filter(a => a.date === today).length}</b></section>
-  <h3>Karyawan</h3>${emps.filter(e => e.status !== 'deleted').map(e => `<article><b>${esc(e.name)}</b> (${esc(e.username)})<br>${esc(e.department)}, ${esc(e.position)}. Status: ${esc(e.status)}<br>
-  ${e.status === 'pending' ? btn(e,'active','Setujui') + btn(e,'rejected','Tolak') : e.status === 'active' ? btn(e,'inactive','Nonaktifkan') : btn(e,'active','Aktifkan')}${btn(e,'deleted','Hapus')}</article>`).join('')}
-  <h3>Absensi</h3><section><input id="q" placeholder="Cari nama atau departemen"><input id="d" type="date" aria-label="Tanggal"><button id="xlsx">Ekspor laporan Excel (.xlsx)</button></section><div id="list"></div>`;
+  const employeeCard = e => `<article class="employee-card"><div class="employee-card-head"><div><h3>${esc(e.name)}</h3><span>${esc(e.username)} · ${esc(e.department)} · ${esc(e.position)}</span></div><span class="status-pill status-${esc(e.status)}">${esc(({ active: 'Aktif', inactive: 'Nonaktif', rejected: 'Ditolak' })[e.status] || e.status)}</span></div>
+  <div class="employee-actions">${e.status === 'active' ? btn(e,'inactive','Nonaktifkan') : btn(e,'active','Aktifkan')}${btn(e,'deleted','Hapus')}</div></article>`;
+  app.innerHTML = `<section class="dashboard-hero admin-hero"><div><span class="eyebrow">Ringkasan operasional</span><h1>Dashboard Admin</h1><p class="muted">Pantau persetujuan akun dan aktivitas kehadiran dengan ringkasan yang selalu mengikuti tanggal pilihan.</p></div><div class="today-badge"><span>Tanggal hari ini</span><strong>${esc(today)}</strong></div></section>
+  <div class="stat-grid"><section class="stat-card"><span>Karyawan aktif</span><strong>${count('active')}</strong><small>Akun yang dapat melakukan absensi</small></section><section class="stat-card ${pending.length ? 'stat-attention' : ''}"><span>Menunggu persetujuan</span><strong>${pending.length}</strong><small>Perlu ditinjau oleh admin</small></section><section class="stat-card"><span>Absensi hari ini</span><strong>${list.filter(a => a.date === today).length}</strong><small>Termasuk beberapa kunjungan per karyawan</small></section></div>
+  <section class="management-panel"><div class="section-heading"><div><span class="eyebrow">Persetujuan akun</span><h2>Karyawan baru</h2><p class="muted">Hanya pendaftar yang membutuhkan persetujuan ditampilkan di bagian ini.</p></div><span class="result-count">${pending.length} menunggu</span></div>
+  <div class="employee-list">${pending.map(e => `<article class="employee-card pending-card"><div class="employee-card-head"><div><h3>${esc(e.name)}</h3><span>${esc(e.username)} · ${esc(e.department)} · ${esc(e.position)}</span></div><span class="status-pill status-pending">Menunggu</span></div><div class="employee-actions">${btn(e,'active','Setujui akun')}${btn(e,'rejected','Tolak')}${btn(e,'deleted','Hapus')}</div></article>`).join('') || '<div class="empty-state compact-empty"><strong>Tidak ada pendaftaran baru</strong><p>Permintaan persetujuan akun karyawan akan muncul di sini.</p></div>'}</div>
+  <button type="button" class="alt reveal-button" id="toggleEmployees">Tampilkan karyawan (${manageable.length})</button><div id="employeeManagement" class="employee-list" hidden>${manageable.map(employeeCard).join('') || '<div class="empty-state compact-empty"><strong>Belum ada karyawan terdaftar</strong><p>Daftar karyawan aktif dan nonaktif akan muncul di sini.</p></div>'}</div></section>
+  <section class="report-panel"><div class="section-heading"><div><span class="eyebrow">Pemantauan kehadiran</span><h2>Hasil absensi</h2><p class="muted">Pilih tanggal untuk menampilkan dan mengekspor catatan pada hari tersebut.</p></div><span class="result-count" id="attendanceCount">0 catatan</span></div>
+  <div class="report-filters"><label class="filter-field">Tanggal absensi<input id="d" type="date" value="${esc(today)}"></label><label class="filter-field search-field">Cari karyawan<input id="q" placeholder="Nama atau departemen"></label><div class="filter-actions"><button type="button" class="alt" id="allDates">Semua tanggal</button><button type="button" id="xlsx">↓ Ekspor Excel</button></div></div>
+  <p class="report-caption" id="reportCaption"></p><div id="list" class="attendance-list"></div></section>`;
   let shown = [];
+  const toggle = $('#toggleEmployees'), management = $('#employeeManagement');
+  toggle.onclick = () => {
+    management.hidden = !management.hidden;
+    toggle.textContent = management.hidden ? `Tampilkan karyawan (${manageable.length})` : 'Sembunyikan daftar karyawan';
+  };
   const draw = () => {
     const q = $('#q').value.toLowerCase(), d = $('#d').value;
     shown = list.filter(a => (!d || a.date === d) && `${a.name} ${a.department}`.toLowerCase().includes(q));
-    $('#list').innerHTML = shown.map(card).join('') || 'Tidak ada data.';
+    $('#attendanceCount').textContent = `${shown.length} catatan`;
+    $('#reportCaption').textContent = d ? `Menampilkan absensi tanggal ${d}${q ? ` · pencarian “${$('#q').value.trim()}”` : ''}` : `Menampilkan semua tanggal${q ? ` · pencarian “${$('#q').value.trim()}”` : ''}`;
+    $('#list').innerHTML = shown.map(card).join('') || '<div class="empty-state"><strong>Tidak ada absensi pada filter ini</strong><p>Coba pilih tanggal lain atau hapus kata pencarian.</p></div>';
     photos();
   };
-  $('#q').oninput = $('#d').oninput = draw; draw();
+  $('#q').oninput = $('#d').oninput = draw;
+  $('#allDates').onclick = () => { $('#d').value = ''; draw(); };
+  draw();
   $('#xlsx').onclick = e => run(async () => {
     const response = await fetch('/api/export', {
       method: 'POST',
@@ -278,7 +303,8 @@ async function admin(u) {
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'Laporan-Absensi-Grafindo.xlsx';
+    const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1];
+    link.download = filename || `Laporan-Absensi-Grafindo-${$('#d').value || 'Semua-Tanggal'}.xlsx`;
     document.body.append(link);
     link.click();
     link.remove();

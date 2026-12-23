@@ -71,12 +71,7 @@ const ACT = {
     const bytes = Utilities.base64Decode(String(d.photo || ''));
     if (bytes.length < 1000 || bytes.length > 2e6 || (bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216) fail_('Foto tidak valid');
     const rid = String(d.request_id || '') || fail_('request_id kosong');
-    const found = () => {
-      const mine = rows_('ATTENDANCE').filter(a => a.employee_id === e.id);
-      const same = mine.find(a => a.request_id === rid);
-      if (!same && mine.some(a => a.date === date)) fail_('Anda sudah absen hari ini');
-      return same;
-    };
+    const found = () => rows_('ATTENDANCE').some(a => a.employee_id === e.id && a.request_id === rid);
     if (found()) return 'Absensi sudah tersimpan';
     const id = 'ATT-' + Utilities.getUuid().slice(0, 8);
     const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));

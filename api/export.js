@@ -156,7 +156,7 @@ export default async function handler(req, res) {
     const dateParts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
       year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Jakarta'
     }).formatToParts(new Date()).map(part => [part.type, part.value]));
-    const filename = `Laporan-Absensi-Grafindo-${dateParts.year}-${dateParts.month}-${dateParts.day}.xlsx`;
+    const filename = `Laporan-Absensi-Grafindo-${date || 'Semua-Tanggal'}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Length', file.length);
